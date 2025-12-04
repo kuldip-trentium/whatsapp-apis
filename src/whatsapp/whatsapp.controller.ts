@@ -47,10 +47,54 @@ export class WhatsAppController {
     try {
       const result = await this.whatsappService.generateQR();
 
-      // If a page/image was requested but QR isn't ready, return 503
+      // If a page/image was requested but QR isn't ready, show loading page for page type
       if ((type === 'image' || type === 'page') && !result.qr) {
+        // For page type, show loading page that auto-refreshes
+        if (type === 'page') {
+          const html = `
+            <!DOCTYPE html>
+            <html lang="en">
+            <head>
+              <meta charset="UTF-8" />
+              <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+              <meta http-equiv="refresh" content="3;url=/whatsapp/qr?type=page" />
+              <title>WhatsApp QR Code - Loading</title>
+              <style>
+                body { font-family: Arial, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+                .container { background: rgba(255,255,255,0.1); backdrop-filter: blur(10px); border-radius: 20px; padding: 40px; text-align: center; box-shadow: 0 8px 32px 0 rgba(31,38,135,0.37); border: 1px solid rgba(255,255,255,0.18); }
+                h1 { margin-bottom: 20px; font-size: 2.0em; }
+                .loader { border: 4px solid rgba(255,255,255,0.3); border-top: 4px solid white; border-radius: 50%; width: 50px; height: 50px; animation: spin 1s linear infinite; margin: 20px auto; }
+                @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+                .status { margin-top: 20px; padding: 10px; background: rgba(255,255,255,0.2); border-radius: 10px; font-weight: bold; }
+                .refresh-btn { margin-top: 20px; padding: 12px 24px; background: #25D366; color: white; border: none; border-radius: 25px; font-size: 1.1em; cursor: pointer; transition: all .3s ease; }
+                .refresh-btn:hover { background: #128C7E; transform: translateY(-2px); }
+              </style>
+            </head>
+            <body>
+              <div class="container">
+                <h1>🔗 WhatsApp Connection</h1>
+                <div class="loader"></div>
+                <div class="status">${result.message}</div>
+                <p>Please wait while we generate the QR code...</p>
+                <p style="font-size: 0.9em; opacity: 0.8;">This page will automatically refresh in 3 seconds</p>
+                <button class="refresh-btn" onclick="window.location.reload()">🔄 Refresh Now</button>
+              </div>
+            </body>
+            </html>
+          `;
+          res.set({
+            'Content-Type': 'text/html',
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            'Pragma': 'no-cache',
+            'Expires': '0',
+          });
+          res.send(html);
+          return;
+        }
+        
+        // For image type, return 503 with retry message
         throw new HttpException(
-          { success: false, message: 'QR not ready yet. Try again in a second.' },
+          { success: false, message: result.message || 'QR code not available. Please try again in a moment.' },
           HttpStatus.SERVICE_UNAVAILABLE
         );
       }
